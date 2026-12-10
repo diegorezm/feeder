@@ -1,0 +1,51 @@
+@import "tailwindcss";
+/* Variants for React Aria states: selected:, focus-visible:, pressed:, disabled:, ... */
+@plugin "tailwindcss-react-aria-components";
+
+/*
+ * Colors come from the YAML theme at runtime: every key in theme.colors becomes
+ * a CSS variable (--<key>) on :root. See src/lib/theme.ts.
+ * The fallbacks below only matter before the config loads.
+ */
+@theme inline {
+  --color-background: var(--background, #1d1b1a);
+  --color-foreground: var(--foreground, #ece7e3);
+  --color-sidebar: var(--sidebar, #252220);
+  --color-sidebar-foreground: var(--sidebar-foreground, #ece7e3);
+  --color-card: var(--card, #282523);
+  --color-card-foreground: var(--card-foreground, #ece7e3);
+  --color-popover: var(--popover, #2c2927);
+  --color-popover-foreground: var(--popover-foreground, #ece7e3);
+  --color-muted: var(--muted, #2c2927);
+  --color-muted-foreground: var(--muted-foreground, #a39b94);
+  --color-accent: var(--accent, #35312e);
+  --color-accent-foreground: var(--accent-foreground, #ece7e3);
+  --color-primary: var(--primary, #f0a37a);
+  --color-primary-foreground: var(--primary-foreground, #1d1b1a);
+  --color-border: var(--border, #3a3532);
+  --color-ring: var(--ring, #f0a37a);
+  --color-unread: var(--unread, #f0a37a);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Reader: driven only by reader.yaml (see Reader component). */
+.reader {
+  font-family: var(--reader-font-family);
+  font-size: var(--reader-font-size);
+  line-height: var(--reader-line-height);
+  max-width: var(--reader-max-width);
+  color: var(--reader-foreground, var(--color-foreground));
+}

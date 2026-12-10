@@ -1,0 +1,13 @@
+[Desktop Entry]
+Version=1.0
+Name=Feeder
+Comment=Keyboard-first RSS reader
+# The Exec line includes %u to pass the URL to the application
+Exec=/usr/local/bin/feeder %u
+Terminal=false
+Type=Application
+Icon=feeder
+Categories=Utility;
+StartupWMClass=feeder
+
+ 
