@@ -1,11 +1,14 @@
 import { Minus, Plus, Type } from "lucide-react";
 import { Button, Dialog, DialogTrigger, Popover, ToggleButton, ToggleButtonGroup } from "react-aria-components";
 import { fontPresets, type ReaderPrefs } from "@/lib/reader";
+import { readerThemePresets } from "@/lib/readerThemes";
 import { IconButton } from "./ui";
 
 interface Props {
   prefs: ReaderPrefs;
+  readerTheme?: string;
   onChange: (prefs: ReaderPrefs) => void;
+  onThemeChange?: (theme: string) => void;
   onReset: () => void;
 }
 
@@ -28,9 +31,10 @@ function Stepper({ label, value, onDec, onInc }: { label: string; value: string;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export function ReaderSettings({ prefs, onChange, onReset }: Props) {
+export function ReaderSettings({ prefs, readerTheme = "app", onChange, onThemeChange, onReset }: Props) {
   const set = (patch: Partial<ReaderPrefs>) => onChange({ ...prefs, ...patch });
   const fontId = fontPresets.find((f) => f.value === prefs.fontFamily)?.id;
+  const activeTheme = readerThemePresets.some((t) => t.id === readerTheme) ? readerTheme : "app";
 
   return (
     <DialogTrigger>
@@ -43,6 +47,37 @@ export function ReaderSettings({ prefs, onChange, onReset }: Props) {
         className="w-72 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-xl outline-none"
       >
         <Dialog aria-label="Aparência do leitor" className="flex flex-col gap-3 outline-none">
+          <ToggleButtonGroup
+            aria-label="Tema do leitor"
+            selectionMode="single"
+            disallowEmptySelection
+            selectedKeys={[activeTheme]}
+            onSelectionChange={(keys) => {
+              const [id] = keys as Set<string>;
+              if (id && onThemeChange) onThemeChange(id);
+            }}
+            className="grid grid-cols-2 gap-1"
+          >
+            {readerThemePresets.map((t) => (
+              <ToggleButton
+                key={t.id}
+                id={t.id}
+                className="flex h-8 items-center gap-1.5 rounded-md border border-border px-2 text-xs outline-none hover:bg-accent selected:border-ring selected:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span
+                  aria-hidden
+                  className="size-3 shrink-0 rounded-full border border-border"
+                  style={
+                    t.colors
+                      ? { background: t.colors.background }
+                      : { background: "linear-gradient(135deg, var(--background) 50%, var(--primary) 50%)" }
+                  }
+                />
+                <span className="truncate">{t.label}</span>
+              </ToggleButton>
+            ))}
+          </ToggleButtonGroup>
+
           <ToggleButtonGroup
             aria-label="Fonte"
             selectionMode="single"

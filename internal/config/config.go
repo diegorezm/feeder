@@ -18,12 +18,15 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strings"
 
 	"go.yaml.in/yaml/v3"
 )
 
 type App struct {
-	Theme string `yaml:"theme" json:"theme"`
+	Theme          string `yaml:"theme" json:"theme"`
+	RefreshMinutes int    `yaml:"refresh_minutes" json:"refreshMinutes"`
 }
 
 type Theme struct {
@@ -71,13 +74,16 @@ var themeName = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 func Load(dir string) (Settings, error) {
 	s := Settings{
 		Dir:      dir,
-		App:      App{Theme: "dark"},
+		App:      App{Theme: "dark", RefreshMinutes: 15},
 		Reader:   defaultReader(),
-		Keybinds: defaultKeybinds(),
+		Keybinds: DefaultKeybinds(),
 	}
 
 	if err := readYAML(filepath.Join(dir, "config.yaml"), &s.App); err != nil {
 		return s, err
+	}
+	if s.App.RefreshMinutes < 0 {
+		s.App.RefreshMinutes = 0
 	}
 	if err := readYAML(filepath.Join(dir, "reader.yaml"), &s.Reader); err != nil {
 		return s, err
@@ -140,6 +146,95 @@ func readYAML(path string, out any) error {
 	if err := yaml.Unmarshal(data, out); err != nil {
 		return fmt.Errorf("%s: %w", path, err)
 	}
+	return nil
+}
+
+// ListThemes returns sorted theme names: built-ins ("dark", "light") plus
+// any valid *.yaml files in <dir>/themes/.
+func ListThemes(dir string) ([]string, error) {
+	seen := make(map[string]struct{}, len(builtinThemes))
+	for name := range builtinThemes {
+		seen[name] = struct{}{}
+	}
+
+	themesDir := filepath.Join(dir, "themes")
+	entries, err := os.ReadDir(themesDir)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".yaml") {
+			continue
+		}
+		name := strings.TrimSuffix(entry.Name(), ".yaml")
+		if !themeName.MatchString(name) {
+			continue
+		}
+		var t Theme
+		if err := readYAML(filepath.Join(themesDir, entry.Name()), &t); err != nil {
+			continue
+		}
+		seen[name] = struct{}{}
+	}
+
+	names := make([]string, 0, len(seen))
+	for name := range seen {
+		names = append(names, name)
+	}
+	slices.Sort(names)
+	return names, nil
+}
+
+// SaveApp writes app settings atomically to <dir>/config.yaml.
+func SaveApp(dir string, app App) error {
+	if app.RefreshMinutes < 0 {
+		app.RefreshMinutes = 0
+	}
+	return writeYAML(filepath.Join(dir, "config.yaml"), app)
+}
+
+// SaveReader writes reader settings atomically to <dir>/reader.yaml.
+func SaveReader(dir string, reader Reader) error {
+	return writeYAML(filepath.Join(dir, "reader.yaml"), reader)
+}
+
+// SaveKeybinds writes keybinds atomically to <dir>/keybinds.yaml.
+func SaveKeybinds(dir string, keybinds Keybinds) error {
+	return writeYAML(filepath.Join(dir, "keybinds.yaml"), keybinds)
+}
+
+func writeYAML(path string, v any) error {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	data, err := yaml.Marshal(v)
+	if err != nil {
+		return err
+	}
+	tmp, err := os.CreateTemp(dir, ".tmp-*.yaml")
+	if err != nil {
+		return err
+	}
+	tmpPath := tmp.Name()
+	cleanup := true
+	defer func() {
+		if cleanup {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return err
+	}
+	cleanup = false
 	return nil
 }
 
