@@ -64,6 +64,16 @@ const toggle = (panel: PanelImperativeHandle | null) => {
   else panel.collapse();
 };
 
+type Pane = "sidebar" | "list" | "reader";
+
+function getActivePane(maximized: boolean): Pane {
+  if (maximized) return "reader";
+  const el = document.activeElement;
+  const pane = el instanceof Element ? el.closest<HTMLElement>("[data-pane]")?.dataset.pane : undefined;
+  if (pane === "sidebar" || pane === "list" || pane === "reader") return pane;
+  return "list";
+}
+
 /** Focus the selected item of a pane, or its first item. */
 function focusPane(pane: "sidebar" | "list") {
   const root = document.querySelector<HTMLElement>(`[data-pane="${pane}"]`);
@@ -151,6 +161,7 @@ export default function App() {
     } else {
       sidebarPanel.current?.collapse();
       listPanel.current?.collapse();
+      requestAnimationFrame(() => readerRef.current?.focus());
     }
   };
 
@@ -196,9 +207,18 @@ export default function App() {
     await loadFullContent(article.id);
   };
 
-  const scrollReader = (dir: 1 | -1) => {
+  const scrollReader = (dir: 1 | -1, fraction = 0.85) => {
     const el = readerRef.current;
-    el?.scrollBy({ top: dir * el.clientHeight * 0.85, behavior: "smooth" });
+    el?.scrollBy({ top: dir * el.clientHeight * fraction, behavior: "smooth" });
+  };
+
+  const scrollReaderLine = (dir: 1 | -1) => {
+    readerRef.current?.scrollBy({ top: dir * 100 });
+  };
+
+  const focusSidebar = () => {
+    sidebarPanel.current?.expand();
+    requestAnimationFrame(() => focusPane("sidebar"));
   };
 
   const focusList = () => {
@@ -206,11 +226,51 @@ export default function App() {
     requestAnimationFrame(() => focusPane("list"));
   };
 
+  const focusReader = () => {
+    if (!article && feedsState.articles.length > 0) {
+      feedsState.firstArticle();
+    }
+    requestAnimationFrame(() => readerRef.current?.focus());
+  };
+
   useKeybinds(settings?.keybinds, {
-    "next-article": feedsState.nextArticle,
-    "prev-article": feedsState.prevArticle,
-    "go-top": feedsState.firstArticle,
-    "go-bottom": feedsState.lastArticle,
+    "next-article": () => {
+      const pane = getActivePane(maximized);
+      if (pane === "reader") {
+        scrollReaderLine(1);
+      } else if (pane === "sidebar") {
+        feedsState.nextSource();
+        requestAnimationFrame(() => focusPane("sidebar"));
+      } else {
+        feedsState.nextArticle();
+      }
+    },
+    "prev-article": () => {
+      const pane = getActivePane(maximized);
+      if (pane === "reader") {
+        scrollReaderLine(-1);
+      } else if (pane === "sidebar") {
+        feedsState.prevSource();
+        requestAnimationFrame(() => focusPane("sidebar"));
+      } else {
+        feedsState.prevArticle();
+      }
+    },
+    "go-top": () => {
+      if (getActivePane(maximized) === "reader") {
+        readerRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      } else {
+        feedsState.firstArticle();
+      }
+    },
+    "go-bottom": () => {
+      const el = readerRef.current;
+      if (getActivePane(maximized) === "reader" && el) {
+        el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+      } else {
+        feedsState.lastArticle();
+      }
+    },
     "go-all": () => feedsState.setFilter("all"),
     "go-unread": () => feedsState.setFilter("unread"),
     "go-starred": () => feedsState.setFilter("starred"),
@@ -221,7 +281,7 @@ export default function App() {
         ?.closest<HTMLElement>('[data-pane="list"] [data-key]')
         ?.dataset.key;
       if (focusedKey) feedsState.select(focusedKey);
-      requestAnimationFrame(() => readerRef.current?.focus());
+      focusReader();
     },
     "open-in-browser": () => article && openExternal(article.url),
     "toggle-read": () => article && feedsState.toggleRead(article.id),
@@ -234,12 +294,19 @@ export default function App() {
       requestAnimationFrame(() => searchRef.current?.focus());
     },
     "focus-sidebar": () => {
-      sidebarPanel.current?.expand();
-      requestAnimationFrame(() => focusPane("sidebar"));
+      const pane = getActivePane(maximized);
+      if (pane === "reader") focusList();
+      else focusSidebar();
     },
-    "focus-list": focusList,
-    "scroll-down": () => scrollReader(1),
-    "scroll-up": () => scrollReader(-1),
+    "focus-list": () => {
+      const pane = getActivePane(maximized);
+      if (pane === "sidebar") focusList();
+      else focusReader();
+    },
+    "scroll-down": () => scrollReader(1, 0.85),
+    "scroll-up": () => scrollReader(-1, 0.85),
+    "scroll-half-down": () => scrollReader(1, 0.5),
+    "scroll-half-up": () => scrollReader(-1, 0.5),
     "reader-font-up": () => setFontSize(1),
     "reader-font-down": () => setFontSize(-1),
     "toggle-sidebar": () => toggle(sidebarPanel.current),
@@ -450,6 +517,7 @@ export default function App() {
           maxSize={420}
           groupResizeBehavior="preserve-pixel-size"
           onResize={(size) => setSidebarCollapsed(size.inPixels < 1)}
+          className="group/pane"
         >
           <Sidebar
             feedsState={feedsState}
@@ -471,6 +539,7 @@ export default function App() {
           maxSize="60%"
           groupResizeBehavior="preserve-pixel-size"
           onResize={(size) => setListCollapsed(size.inPixels < 1)}
+          className="group/pane"
         >
           <ArticleList
             feedsState={feedsState}
@@ -482,7 +551,7 @@ export default function App() {
           />
         </Panel>
         <Separator className={separatorClass} />
-        <Panel id="reader" minSize="25%">
+        <Panel id="reader" minSize="25%" className="group/pane">
           <Reader
             feedsState={feedsState}
             keybinds={settings.keybinds}

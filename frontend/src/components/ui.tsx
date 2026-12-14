@@ -40,7 +40,12 @@ export function IconButton({ label, shortcut, active, className, children, ...pr
 
 export function PaneHeader({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <header className={cn("flex h-12 shrink-0 items-center gap-1 border-b border-border px-2", className)}>
+    <header
+      className={cn(
+        "flex h-12 shrink-0 items-center gap-1 border-b border-border px-2 transition-colors group-focus-within/pane:border-b-primary/70",
+        className,
+      )}
+    >
       {children}
     </header>
   );

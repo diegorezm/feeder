@@ -18,8 +18,8 @@ const GROUPS: { title: string; items: ActionItem[] }[] = [
   {
     title: "Painéis",
     items: [
-      { action: "focus-sidebar", label: "Focar barra lateral" },
-      { action: "focus-list", label: "Focar lista de artigos" },
+      { action: "focus-sidebar", label: "Painel à esquerda (Leitor → Lista → Sidebar)" },
+      { action: "focus-list", label: "Painel à direita (Sidebar → Lista → Leitor)" },
       { action: "open-article", label: "Abrir artigo no leitor" },
       { action: "toggle-sidebar", label: "Recolher/expandir barra lateral" },
       { action: "toggle-list", label: "Recolher/expandir lista" },
@@ -29,8 +29,8 @@ const GROUPS: { title: string; items: ActionItem[] }[] = [
   {
     title: "Navegação",
     items: [
-      { action: "next-article", label: "Próximo artigo" },
-      { action: "prev-article", label: "Artigo anterior" },
+      { action: "next-article", label: "Próximo item / rolar leitor para baixo" },
+      { action: "prev-article", label: "Item anterior / rolar leitor para cima" },
       { action: "next-feed", label: "Próximo feed/categoria" },
       { action: "prev-feed", label: "Feed/categoria anterior" },
       { action: "search", label: "Buscar artigos" },
@@ -54,8 +54,10 @@ const GROUPS: { title: string; items: ActionItem[] }[] = [
   {
     title: "Leitor",
     items: [
-      { action: "scroll-down", label: "Rolar para baixo" },
-      { action: "scroll-up", label: "Rolar para cima" },
+      { action: "scroll-down", label: "Rolar página para baixo" },
+      { action: "scroll-up", label: "Rolar página para cima" },
+      { action: "scroll-half-down", label: "Rolar meia página para baixo", optional: true },
+      { action: "scroll-half-up", label: "Rolar meia página para cima", optional: true },
       { action: "reader-font-up", label: "Aumentar fonte" },
       { action: "reader-font-down", label: "Diminuir fonte" },
     ],

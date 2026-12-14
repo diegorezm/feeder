@@ -51,8 +51,8 @@ const ACTION_GROUPS: { title: string; items: [string, string][] }[] = [
   {
     title: "Painéis e layout",
     items: [
-      ["focus-sidebar", "Focar barra lateral"],
-      ["focus-list", "Focar lista de artigos"],
+      ["focus-sidebar", "Painel à esquerda"],
+      ["focus-list", "Painel à direita"],
       ["open-article", "Abrir artigo no leitor"],
       ["toggle-sidebar", "Mostrar/ocultar barra lateral"],
       ["toggle-list", "Mostrar/ocultar lista"],
@@ -82,8 +82,10 @@ const ACTION_GROUPS: { title: string; items: [string, string][] }[] = [
       ["toggle-star", "Alternar favorito"],
       ["mark-all-read", "Marcar todos como lidos"],
       ["fetch-full-content", "Carregar artigo completo"],
-      ["scroll-down", "Rolar para baixo"],
-      ["scroll-up", "Rolar para cima"],
+      ["scroll-down", "Rolar página para baixo"],
+      ["scroll-up", "Rolar página para cima"],
+      ["scroll-half-down", "Rolar meia página para baixo"],
+      ["scroll-half-up", "Rolar meia página para cima"],
       ["reader-font-up", "Aumentar fonte do leitor"],
       ["reader-font-down", "Diminuir fonte do leitor"],
     ],

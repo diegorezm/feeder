@@ -6,8 +6,8 @@ Todas as keybinds padrão do Feeder são definidas em [`internal/config/defaults
 
 | Ação | Padrão | Descrição |
 | --- | --- | --- |
-| `focus-sidebar` | `h` | Foca a barra lateral (expande automaticamente se estiver recolhida) |
-| `focus-list` | `l` | Foca a lista de artigos (expande automaticamente se estiver recolhida) |
+| `focus-sidebar` | `h` | Move o foco um painel à esquerda (`Leitor → Lista → Sidebar`, expandindo se recolhido) |
+| `focus-list` | `l` | Move o foco um painel à direita (`Sidebar → Lista → Leitor`, expandindo se recolhido) |
 | `open-article` | `enter`, `o` | Seleciona o artigo focado na lista e foca o leitor |
 | `toggle-sidebar` | `ctrl+b` | Recolhe ou expande a barra lateral |
 | `toggle-list` | `ctrl+l` | Recolhe ou expande a lista de artigos |
@@ -17,10 +17,10 @@ Todas as keybinds padrão do Feeder são definidas em [`internal/config/defaults
 
 | Ação | Padrão | Descrição |
 | --- | --- | --- |
-| `next-article` | `j` | Seleciona o próximo artigo da lista |
-| `prev-article` | `k` | Seleciona o artigo anterior da lista |
-| `go-top` | `g g` | Vai para o primeiro artigo da lista |
-| `go-bottom` | `shift+g` | Vai para o último artigo da lista |
+| `next-article` | `j` | No leitor: rola para baixo · Na lista: próximo artigo · Na sidebar: próximo feed |
+| `prev-article` | `k` | No leitor: rola para cima · Na lista: artigo anterior · Na sidebar: feed anterior |
+| `go-top` | `g g` | No leitor: topo do artigo · Na lista: primeiro artigo |
+| `go-bottom` | `shift+g` | No leitor: final do artigo · Na lista: último artigo |
 | `go-all` | `g a` | Filtro: todos os artigos |
 | `go-unread` | `g u` | Filtro: apenas não lidos |
 | `go-starred` | `g s` | Filtro: apenas favoritos |
@@ -44,6 +44,8 @@ Todas as keybinds padrão do Feeder são definidas em [`internal/config/defaults
 | --- | --- | --- |
 | `scroll-down` | `space` | Rola o leitor para baixo (~85% da altura) |
 | `scroll-up` | `shift+space` | Rola o leitor para cima (~85% da altura) |
+| `scroll-half-down` | `ctrl+d` | Rola meia página para baixo no leitor |
+| `scroll-half-up` | `ctrl+u` | Rola meia página para cima no leitor |
 | `reader-font-up` | `ctrl+=` | Aumenta o tamanho da fonte do leitor (`+1px`, máx. `40px`, salva no `reader.yaml`) |
 | `reader-font-down` | `ctrl+-` | Diminui o tamanho da fonte do leitor (`-1px`, mín. `10px`, salva no `reader.yaml`) |
 
