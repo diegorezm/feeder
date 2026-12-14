@@ -81,6 +81,14 @@ func (s *Store) UpdateFeedFetchState(id, etag, lastModified, lastFetchedAt, last
 	return nil
 }
 
+func (s *Store) UpdateFeedIcon(id, iconData string) error {
+	_, err := s.db.Exec(`UPDATE feeds SET icon_data = ? WHERE id = ?`, iconData, id)
+	if err != nil {
+		return fmt.Errorf("update feed icon: %w", err)
+	}
+	return nil
+}
+
 func (s *Store) DeleteFeed(id string) error {
 	if _, err := s.db.Exec(`DELETE FROM feeds WHERE id = ?`, id); err != nil {
 		return fmt.Errorf("delete feed: %w", err)

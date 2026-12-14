@@ -36,6 +36,7 @@ type opmlOutline struct {
 	Type     string        `xml:"type,attr,omitempty"`
 	XMLURL   string        `xml:"xmlUrl,attr,omitempty"`
 	HTMLURL  string        `xml:"htmlUrl,attr,omitempty"`
+	Category string        `xml:"category,attr,omitempty"`
 	Outlines []opmlOutline `xml:"outline,omitempty"`
 }
 
@@ -56,11 +57,18 @@ func ParseOPML(xmlContent string) ([]OPMLFeed, error) {
 				label = strings.TrimSpace(o.Text)
 			}
 			if strings.TrimSpace(o.XMLURL) != "" {
+				cat := category
+				if cat == "" && o.Category != "" {
+					// OPML 2.0 category attribute (used by `newsboat --export-to-opml2`),
+					// e.g. category="brasil,dados" -> use the first tag as category.
+					first := strings.Split(o.Category, ",")[0]
+					cat = strings.TrimSpace(strings.TrimLeft(first, "/"))
+				}
 				out = append(out, OPMLFeed{
 					Title:    label,
 					FeedURL:  strings.TrimSpace(o.XMLURL),
 					SiteURL:  strings.TrimSpace(o.HTMLURL),
-					Category: category,
+					Category: cat,
 				})
 				continue
 			}

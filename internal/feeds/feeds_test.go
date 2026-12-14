@@ -216,3 +216,19 @@ func TestOPMLRoundTrip(t *testing.T) {
 		t.Fatalf("unexpected second OPMLFeed: %+v", parsed[1])
 	}
 }
+
+func TestParseOPMLCategoryAttribute(t *testing.T) {
+	raw := `<?xml version="1.0"?>
+<opml version="2.0">
+  <body>
+    <outline type="rss" xmlUrl="https://example.com/rss" htmlUrl="https://example.com" title="IPEA" category="brasil,dados"/>
+  </body>
+</opml>`
+	parsed, err := ParseOPML(raw)
+	if err != nil {
+		t.Fatalf("ParseOPML: %v", err)
+	}
+	if len(parsed) != 1 || parsed[0].Category != "brasil" || parsed[0].Title != "IPEA" {
+		t.Fatalf("unexpected parsed OPML2 feed: %+v", parsed)
+	}
+}

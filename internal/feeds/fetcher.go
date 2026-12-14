@@ -130,6 +130,19 @@ func (f *Fetcher) SyncFeed(ctx context.Context, store *db.Store, feed db.Feed) (
 		return 0, err
 	}
 
+	if feed.IconData == "" {
+		iconTarget := feed.SiteURL
+		if iconTarget == "" {
+			iconTarget = pf.SiteURL
+		}
+		if iconTarget == "" {
+			iconTarget = feed.FeedURL
+		}
+		if icon := f.FetchFavicon(ctx, iconTarget); icon != "" {
+			_ = store.UpdateFeedIcon(feed.ID, icon)
+		}
+	}
+
 	if err := store.UpdateFeedFetchState(feed.ID, etag, lastMod, now, ""); err != nil {
 		return inserted, err
 	}
