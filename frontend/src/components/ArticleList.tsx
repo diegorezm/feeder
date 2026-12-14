@@ -1,3 +1,4 @@
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { CheckCheck, PanelLeftClose, PanelLeftOpen, Search, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import {
@@ -54,11 +55,22 @@ export function ArticleList({
   const { articles, selected, source, filter, setFilter, query, setQuery, select, markAllRead } = feedsState;
   const listRef = useRef<HTMLDivElement>(null);
 
+  const virtualizer = useVirtualizer({
+    count: articles.length,
+    getScrollElement: () => listRef.current,
+    estimateSize: () => 96,
+    overscan: 8,
+    getItemKey: (index) => articles[index].id,
+  });
+
   // Keep the selected article visible when it changes via keybinds.
   useEffect(() => {
     if (!selected) return;
-    listRef.current?.querySelector(`[data-key="${selected.id}"]`)?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+    const idx = articles.findIndex((a) => a.id === selected.id);
+    if (idx !== -1) {
+      virtualizer.scrollToIndex(idx, { align: "auto", behavior: "smooth" });
+    }
+  }, [selected?.id]);
 
   return (
     <div className="flex h-full flex-col">
@@ -123,7 +135,7 @@ export function ArticleList({
         </ToggleButtonGroup>
       </div>
 
-      <div ref={listRef} data-pane="list" className="flex-1 overflow-y-auto">
+      <div ref={listRef} data-pane="list" className="flex-1 overflow-y-auto p-1.5">
         <ListBox
           aria-label="Artigos"
           selectionMode="single"
@@ -136,18 +148,29 @@ export function ArticleList({
           renderEmptyState={() => (
             <div className="grid h-40 place-items-center text-sm text-muted-foreground">Nenhum artigo</div>
           )}
-          className="flex flex-col p-1.5 outline-none"
+          style={articles.length > 0 ? { height: `${virtualizer.getTotalSize()}px` } : undefined}
+          className="relative outline-none"
         >
-          {articles.map((a) => {
+          {virtualizer.getVirtualItems().map((vRow) => {
+            const a = articles[vRow.index];
             const feed = feedOf(a);
             return (
               <ListBoxItem
                 key={a.id}
                 id={a.id}
                 textValue={a.title}
+                ref={virtualizer.measureElement}
+                data-index={vRow.index}
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  left: 0,
+                  width: "100%",
+                  transform: `translateY(${vRow.start}px)`,
+                }}
                 className={({ isSelected, isFocusVisible }) =>
                   cn(
-                    "relative flex cursor-default flex-col gap-1 rounded-md px-3 py-2.5 outline-none",
+                    "flex cursor-default flex-col gap-1 rounded-md px-3 py-2.5 outline-none",
                     "hover:bg-accent/50",
                     isSelected && "bg-accent",
                     isFocusVisible && "ring-2 ring-ring ring-inset",
