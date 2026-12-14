@@ -61,7 +61,8 @@ func defaultReader() Reader {
 	}
 }
 
-func defaultKeybinds() Keybinds {
+// DefaultKeybinds returns a fresh copy of the default keybind map.
+func DefaultKeybinds() Keybinds {
 	return Keybinds{
 		"next-article":     {"j"},
 		"prev-article":     {"k"},
