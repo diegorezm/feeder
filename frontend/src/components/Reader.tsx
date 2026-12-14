@@ -30,6 +30,7 @@ interface ReaderProps {
   onPrefsReset: () => void;
   fullMode: boolean;
   loadingFull: boolean;
+  fullError: string | null;
   onToggleFullContent: () => void;
   listCollapsed: boolean;
   onShowList: () => void;
@@ -50,6 +51,7 @@ export function Reader({
   onPrefsReset,
   fullMode,
   loadingFull,
+  fullError,
   onToggleFullContent,
   listCollapsed,
   onShowList,
@@ -152,14 +154,17 @@ export function Reader({
               {article.read ? <Circle className="size-4" /> : <CircleDot className="size-4" />}
             </IconButton>
             <IconButton
-              label={fullMode ? "Mostrar conteúdo do feed" : "Carregar artigo completo"}
+              label={fullMode && article.fullContent ? "Mostrar conteúdo original do RSS" : "Carregar artigo completo"}
               shortcut={shortcutOf(keybinds, "fetch-full-content")}
-              active={fullMode}
+              active={fullMode && !!article.fullContent}
               isDisabled={loadingFull}
               onPress={onToggleFullContent}
             >
               {loadingFull ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
             </IconButton>
+            {loadingFull && (
+              <span className="ml-1 text-xs text-muted-foreground">Carregando artigo completo...</span>
+            )}
           </>
         )}
         <div className="ml-auto flex">
@@ -190,20 +195,43 @@ export function Reader({
       </PaneHeader>
 
       {article ? (
-        <div
-          ref={readerRef}
-          data-pane="reader"
-          tabIndex={-1}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") {
-              e.preventDefault();
-              onEscape();
-            }
-          }}
-          className="flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        >
-          <div ref={shadowHostRef} style={readerHostStyle(prefs, colors)} />
-        </div>
+        <>
+          {fullError && (
+            <div className="flex items-center justify-between gap-3 border-b border-border bg-muted/60 px-4 py-2 text-xs text-muted-foreground">
+              <span className="truncate">Não foi possível extrair o artigo completo ({fullError}). Exibindo resumo do feed.</span>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onToggleFullContent}
+                  className="rounded px-2 py-0.5 text-foreground hover:bg-accent"
+                >
+                  Tentar novamente
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openExternal(article.url)}
+                  className="rounded px-2 py-0.5 text-primary hover:bg-accent"
+                >
+                  Abrir no navegador
+                </button>
+              </div>
+            </div>
+          )}
+          <div
+            ref={readerRef}
+            data-pane="reader"
+            tabIndex={-1}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                onEscape();
+              }
+            }}
+            className="flex-1 overflow-y-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+          >
+            <div ref={shadowHostRef} style={readerHostStyle(prefs, colors)} />
+          </div>
+        </>
       ) : (
         <div className="grid flex-1 place-items-center text-sm text-muted-foreground">
           <div className="text-center">

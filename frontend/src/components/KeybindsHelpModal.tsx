@@ -63,6 +63,7 @@ const GROUPS: { title: string; items: ActionItem[] }[] = [
   {
     title: "App",
     items: [
+      { action: "command-palette", label: "Paleta de comandos", optional: true },
       { action: "refresh", label: "Atualizar feeds" },
       { action: "settings", label: "Abrir configurações" },
       { action: "add-feed", label: "Adicionar feed", optional: true },

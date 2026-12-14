@@ -1,6 +1,7 @@
 import {
   CalendarDays,
   ChevronRight,
+  Command,
   HelpCircle,
   Inbox,
   PanelLeftClose,
@@ -45,9 +46,18 @@ interface SidebarProps {
   onAddFeed: () => void;
   onOpenSettings: () => void;
   onOpenHelp: () => void;
+  onOpenPalette: () => void;
 }
 
-export function Sidebar({ feedsState, keybinds, onCollapse, onAddFeed, onOpenSettings, onOpenHelp }: SidebarProps) {
+export function Sidebar({
+  feedsState,
+  keybinds,
+  onCollapse,
+  onAddFeed,
+  onOpenSettings,
+  onOpenHelp,
+  onOpenPalette,
+}: SidebarProps) {
   const { categories, feeds, source, setSource, unreadCount, isSyncing, syncAll, deleteFeed, deleteCategory } = feedsState;
   const select = (keys: Selection) => {
     const key = onlyKey(keys);
@@ -192,9 +202,14 @@ export function Sidebar({ feedsState, keybinds, onCollapse, onAddFeed, onOpenSet
       </div>
 
       <footer className="flex h-10 shrink-0 items-center justify-between border-t border-border px-2">
-        <IconButton label="Configurações" shortcut={shortcutOf(keybinds, "settings")} onPress={onOpenSettings}>
-          <Settings className="size-4" />
-        </IconButton>
+        <div className="flex items-center gap-0.5">
+          <IconButton label="Configurações" shortcut={shortcutOf(keybinds, "settings")} onPress={onOpenSettings}>
+            <Settings className="size-4" />
+          </IconButton>
+          <IconButton label="Paleta de comandos" shortcut={shortcutOf(keybinds, "command-palette")} onPress={onOpenPalette}>
+            <Command className="size-4" />
+          </IconButton>
+        </div>
         <IconButton label="Atalhos de teclado" shortcut={shortcutOf(keybinds, "help")} onPress={onOpenHelp}>
           <HelpCircle className="size-4" />
         </IconButton>

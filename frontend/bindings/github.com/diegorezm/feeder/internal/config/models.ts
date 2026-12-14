@@ -28,6 +28,7 @@ export interface Reader {
      * ch
      */
     "maxWidth": number;
+    "autoFullContent": boolean;
 
     /**
      * Theme is "app" (follow the app theme) or the name of a reader palette.

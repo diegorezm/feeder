@@ -37,10 +37,11 @@ type Theme struct {
 }
 
 type Reader struct {
-	FontFamily string  `yaml:"font_family" json:"fontFamily"`
-	FontSize   int     `yaml:"font_size" json:"fontSize"`     // px
-	LineHeight float64 `yaml:"line_height" json:"lineHeight"` // unitless
-	MaxWidth   int     `yaml:"max_width" json:"maxWidth"`     // ch
+	FontFamily      string            `yaml:"font_family" json:"fontFamily"`
+	FontSize        int               `yaml:"font_size" json:"fontSize"`     // px
+	LineHeight      float64           `yaml:"line_height" json:"lineHeight"` // unitless
+	MaxWidth        int               `yaml:"max_width" json:"maxWidth"`     // ch
+	AutoFullContent bool              `yaml:"auto_full_content" json:"autoFullContent"`
 	// Theme is "app" (follow the app theme) or the name of a reader palette.
 	Theme  string            `yaml:"theme" json:"theme"`
 	Colors map[string]string `yaml:"colors" json:"colors"`

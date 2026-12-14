@@ -1,19 +1,44 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Events } from "@wailsio/runtime";
+import {
+  BookOpen,
+  CalendarDays,
+  CheckCheck,
+  Circle,
+  ExternalLink,
+  FileText,
+  Folder,
+  HelpCircle,
+  Inbox,
+  Maximize2,
+  Palette,
+  PanelLeft,
+  Plus,
+  RefreshCw,
+  Settings as SettingsIcon,
+  Star,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Group, Panel, Separator, useDefaultLayout, usePanelRef, type PanelImperativeHandle } from "react-resizable-panels";
-import type { App as AppConfig, Keybinds, Reader as ReaderConfig, Settings } from "@bindings/github.com/diegorezm/feeder/internal/config/models";
+import type {
+  App as AppConfig,
+  Keybinds,
+  Reader as ReaderConfig,
+  Settings,
+} from "@bindings/github.com/diegorezm/feeder/internal/config/models";
 import { ConfigService } from "@bindings/github.com/diegorezm/feeder/internal/services";
 import { AddFeedModal } from "@/components/AddFeedModal";
 import { ArticleList } from "@/components/ArticleList";
+import { CommandPalette, type CommandItem } from "@/components/CommandPalette";
 import { KeybindsHelpModal } from "@/components/KeybindsHelpModal";
 import { openExternal, Reader } from "@/components/Reader";
 import { SettingsModal } from "@/components/SettingsModal";
 import { Sidebar } from "@/components/Sidebar";
+import { FeedIcon, shortcutOf } from "@/components/ui";
 import { useFeeds } from "@/hooks/useFeeds";
 import { useKeybinds } from "@/hooks/useKeybinds";
 import type { ReaderPrefs } from "@/lib/reader";
-import { resolveReaderColors } from "@/lib/readerThemes";
+import { readerThemePresets, resolveReaderColors } from "@/lib/readerThemes";
 import { applyTheme } from "@/lib/theme";
 
 const separatorClass =
@@ -24,6 +49,7 @@ const DEFAULT_READER: ReaderConfig = {
   fontSize: 18,
   lineHeight: 1.7,
   maxWidth: 70,
+  autoFullContent: true,
   theme: "app",
   colors: {},
 };
@@ -79,8 +105,11 @@ export default function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [addFeedOpen, setAddFeedOpen] = useState(false);
-  const [fullModeId, setFullModeId] = useState<string | null>(null);
-  const [loadingFull, setLoadingFull] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [rawModeId, setRawModeId] = useState<string | null>(null);
+  const [loadingFullId, setLoadingFullId] = useState<string | null>(null);
+  const [fullError, setFullError] = useState<{ id: string; message: string } | null>(null);
+  const failedFullIds = useRef<Set<string>>(new Set());
 
   const sidebarPanel = usePanelRef();
   const listPanel = usePanelRef();
@@ -94,7 +123,9 @@ export default function App() {
 
   const maximized = sidebarCollapsed && listCollapsed;
   const article = feedsState.selected;
-  const fullMode = !!article && fullModeId === article.id;
+  const fullMode = !!article && rawModeId !== article.id;
+  const loadingFull = !!article && loadingFullId === article.id;
+  const fullErrorMsg = article && fullError?.id === article.id ? fullError.message : null;
 
   const updateSettingsCache = (next: Settings) => qc.setQueryData(["settings"], next);
 
@@ -129,23 +160,40 @@ export default function App() {
     void saveReader({ ...settings.reader, fontSize });
   };
 
+  const loadFullContent = async (articleId: string) => {
+    setLoadingFullId(articleId);
+    setFullError((prev) => (prev?.id === articleId ? null : prev));
+    try {
+      await feedsState.fetchFullContent(articleId);
+      failedFullIds.current.delete(articleId);
+    } catch (err) {
+      failedFullIds.current.add(articleId);
+      setFullError({ id: articleId, message: err instanceof Error ? err.message : String(err) });
+    } finally {
+      setLoadingFullId((curr) => (curr === articleId ? null : curr));
+    }
+  };
+
+  // Automatically fetch the full article when opening one without cached
+  // fullContent (debounced slightly so rapid j/k navigation doesn't spam HTTP).
+  const autoFull = settings?.reader.autoFullContent ?? true;
+  useEffect(() => {
+    if (!article || !autoFull || !fullMode || article.fullContent) return;
+    if (failedFullIds.current.has(article.id)) return;
+    const id = article.id;
+    const timer = setTimeout(() => void loadFullContent(id), 200);
+    return () => clearTimeout(timer);
+  }, [article?.id, article?.fullContent, autoFull, fullMode]);
+
   const toggleFullContent = async () => {
     if (!article || loadingFull) return;
-    if (fullMode) {
-      setFullModeId(null);
+    if (fullMode && article.fullContent) {
+      setRawModeId(article.id);
       return;
     }
-    if (article.fullContent) {
-      setFullModeId(article.id);
-      return;
-    }
-    setLoadingFull(true);
-    try {
-      await feedsState.fetchFullContent(article.id);
-      setFullModeId(article.id);
-    } finally {
-      setLoadingFull(false);
-    }
+    setRawModeId(null);
+    if (article.fullContent) return;
+    await loadFullContent(article.id);
   };
 
   const scrollReader = (dir: 1 | -1) => {
@@ -197,6 +245,7 @@ export default function App() {
     "toggle-sidebar": () => toggle(sidebarPanel.current),
     "toggle-list": () => toggle(listPanel.current),
     "maximize-reader": toggleMaximize,
+    "command-palette": () => setPaletteOpen(true),
     settings: () => setSettingsOpen(true),
     "add-feed": () => setAddFeedOpen(true),
     help: () => setHelpOpen(true),
@@ -206,6 +255,183 @@ export default function App() {
     return <div className="p-6 text-sm">Erro ao carregar configuração: {String(error)}</div>;
   }
   if (!settings) return null;
+
+  const kb = settings.keybinds;
+  const commands: CommandItem[] = [
+    {
+      id: "sync",
+      group: "Ações",
+      label: "Atualizar todos os feeds",
+      keywords: "sync refresh reload",
+      shortcut: shortcutOf(kb, "refresh"),
+      icon: <RefreshCw className="size-3.5" />,
+      onRun: () => void feedsState.syncAll(),
+    },
+    {
+      id: "add-feed",
+      group: "Ações",
+      label: "Adicionar feed ou importar OPML",
+      keywords: "rss atom newsboat",
+      shortcut: shortcutOf(kb, "add-feed"),
+      icon: <Plus className="size-3.5" />,
+      onRun: () => setAddFeedOpen(true),
+    },
+    {
+      id: "mark-all-read",
+      group: "Ações",
+      label: "Marcar todos os artigos como lidos",
+      shortcut: shortcutOf(kb, "mark-all-read"),
+      icon: <CheckCheck className="size-3.5" />,
+      onRun: feedsState.markAllRead,
+    },
+    {
+      id: "settings",
+      group: "Ações",
+      label: "Abrir configurações",
+      keywords: "config yaml preferences",
+      shortcut: shortcutOf(kb, "settings"),
+      icon: <SettingsIcon className="size-3.5" />,
+      onRun: () => setSettingsOpen(true),
+    },
+    {
+      id: "help",
+      group: "Ações",
+      label: "Mostrar atalhos de teclado",
+      keywords: "keybinds shortcuts ajuda",
+      shortcut: shortcutOf(kb, "help"),
+      icon: <HelpCircle className="size-3.5" />,
+      onRun: () => setHelpOpen(true),
+    },
+    ...(article
+      ? [
+          {
+            id: "full-content",
+            group: "Artigo atual",
+            label: fullMode && article.fullContent ? "Mostrar conteúdo original do RSS" : "Carregar artigo completo (readability)",
+            shortcut: shortcutOf(kb, "fetch-full-content"),
+            icon: <FileText className="size-3.5" />,
+            onRun: () => void toggleFullContent(),
+          },
+          {
+            id: "toggle-read",
+            group: "Artigo atual",
+            label: article.read ? "Marcar como não lido" : "Marcar como lido",
+            shortcut: shortcutOf(kb, "toggle-read"),
+            icon: <Circle className="size-3.5" />,
+            onRun: () => feedsState.toggleRead(article.id),
+          },
+          {
+            id: "toggle-star",
+            group: "Artigo atual",
+            label: article.starred ? "Remover dos favoritos" : "Favoritar artigo",
+            shortcut: shortcutOf(kb, "toggle-star"),
+            icon: <Star className="size-3.5" />,
+            onRun: () => feedsState.toggleStar(article.id),
+          },
+          {
+            id: "open-browser",
+            group: "Artigo atual",
+            label: "Abrir no navegador externo",
+            shortcut: shortcutOf(kb, "open-in-browser"),
+            icon: <ExternalLink className="size-3.5" />,
+            onRun: () => openExternal(article.url),
+          },
+        ]
+      : []),
+    {
+      id: "toggle-sidebar",
+      group: "Layout",
+      label: sidebarCollapsed ? "Mostrar barra lateral" : "Recolher barra lateral",
+      shortcut: shortcutOf(kb, "toggle-sidebar"),
+      icon: <PanelLeft className="size-3.5" />,
+      onRun: () => toggle(sidebarPanel.current),
+    },
+    {
+      id: "toggle-list",
+      group: "Layout",
+      label: listCollapsed ? "Mostrar lista de artigos" : "Recolher lista de artigos",
+      shortcut: shortcutOf(kb, "toggle-list"),
+      icon: <PanelLeft className="size-3.5" />,
+      onRun: () => toggle(listPanel.current),
+    },
+    {
+      id: "maximize-reader",
+      group: "Layout",
+      label: maximized ? "Restaurar painéis" : "Expandir leitor em tela cheia",
+      shortcut: shortcutOf(kb, "maximize-reader"),
+      icon: <Maximize2 className="size-3.5" />,
+      onRun: toggleMaximize,
+    },
+    {
+      id: "view-all",
+      group: "Visões e filtros",
+      label: "Todos os artigos",
+      icon: <Inbox className="size-3.5" />,
+      onRun: () => feedsState.setSource("all"),
+    },
+    {
+      id: "view-today",
+      group: "Visões e filtros",
+      label: "Hoje",
+      icon: <CalendarDays className="size-3.5" />,
+      onRun: () => feedsState.setSource("today"),
+    },
+    {
+      id: "filter-all",
+      group: "Visões e filtros",
+      label: "Filtro: Todos",
+      shortcut: shortcutOf(kb, "go-all"),
+      icon: <Inbox className="size-3.5" />,
+      onRun: () => feedsState.setFilter("all"),
+    },
+    {
+      id: "filter-unread",
+      group: "Visões e filtros",
+      label: "Filtro: Não lidos",
+      shortcut: shortcutOf(kb, "go-unread"),
+      icon: <Circle className="size-3.5" />,
+      onRun: () => feedsState.setFilter("unread"),
+    },
+    {
+      id: "filter-starred",
+      group: "Visões e filtros",
+      label: "Filtro: Favoritos",
+      shortcut: shortcutOf(kb, "go-starred"),
+      icon: <Star className="size-3.5" />,
+      onRun: () => feedsState.setFilter("starred"),
+    },
+    ...themes.map((t) => ({
+      id: `app-theme-${t}`,
+      group: "Tema do aplicativo",
+      label: `Tema do app: ${t}`,
+      keywords: "aparencia cores theme",
+      icon: <Palette className="size-3.5" />,
+      onRun: () => void saveApp({ theme: t, refreshMinutes: settings.app.refreshMinutes }),
+    })),
+    ...readerThemePresets.map((t) => ({
+      id: `reader-theme-${t.id}`,
+      group: "Tema do leitor",
+      label: `Tema do leitor: ${t.label}`,
+      keywords: "reader leitura cores",
+      icon: <BookOpen className="size-3.5" />,
+      onRun: () => void saveReader({ ...settings.reader, theme: t.id }),
+    })),
+    ...feedsState.categories.map((cat) => ({
+      id: `cat-${cat.id}`,
+      group: "Categorias",
+      label: cat.title,
+      icon: <Folder className="size-3.5" />,
+      onRun: () => feedsState.setSource(`cat:${cat.id}`),
+    })),
+    ...feedsState.feeds.map((feed) => ({
+      id: `feed-${feed.id}`,
+      group: "Feeds",
+      label: feed.title,
+      keywords: feed.siteUrl,
+      icon: <FeedIcon title={feed.title} iconData={feed.iconData} className="size-3.5" />,
+      onRun: () => feedsState.setSource(`feed:${feed.id}`),
+    })),
+  ];
 
   return (
     <>
@@ -232,6 +458,7 @@ export default function App() {
             onAddFeed={() => setAddFeedOpen(true)}
             onOpenSettings={() => setSettingsOpen(true)}
             onOpenHelp={() => setHelpOpen(true)}
+            onOpenPalette={() => setPaletteOpen(true)}
           />
         </Panel>
         <Separator className={separatorClass} />
@@ -267,6 +494,7 @@ export default function App() {
             onPrefsReset={() => void saveReader({ ...DEFAULT_READER })}
             fullMode={fullMode}
             loadingFull={loadingFull}
+            fullError={fullErrorMsg}
             onToggleFullContent={() => void toggleFullContent()}
             listCollapsed={listCollapsed}
             onShowList={() => listPanel.current?.expand()}
@@ -284,10 +512,16 @@ export default function App() {
         settings={settings}
         themes={themes}
         defaultKeybinds={defaultKeybinds}
+        feedsCount={feedsState.feeds.length}
+        categoriesCount={feedsState.categories.length}
         onSaveApp={saveApp}
         onSaveReader={saveReader}
         onSaveKeybinds={saveKeybinds}
+        onOpenAddFeed={() => setAddFeedOpen(true)}
+        onImportOPML={feedsState.importOPML}
+        onExportOPML={feedsState.exportOPML}
       />
+      <CommandPalette isOpen={paletteOpen} onOpenChange={setPaletteOpen} commands={commands} />
       <KeybindsHelpModal isOpen={helpOpen} onOpenChange={setHelpOpen} keybinds={settings.keybinds} />
       <AddFeedModal
         isOpen={addFeedOpen}

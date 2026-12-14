@@ -52,12 +52,13 @@ var builtinThemes = map[string]Theme{
 
 func defaultReader() Reader {
 	return Reader{
-		FontFamily: "Georgia, 'Noto Serif', serif",
-		FontSize:   18,
-		LineHeight: 1.7,
-		MaxWidth:   70,
-		Theme:      "app",
-		Colors:     map[string]string{},
+		FontFamily:      "Georgia, 'Noto Serif', serif",
+		FontSize:        18,
+		LineHeight:      1.7,
+		MaxWidth:        70,
+		AutoFullContent: true,
+		Theme:           "app",
+		Colors:          map[string]string{},
 	}
 }
 
@@ -82,6 +83,7 @@ func DefaultKeybinds() Keybinds {
 		"reader-font-up":   {"ctrl+="},
 		"reader-font-down": {"ctrl+-"},
 		"settings":           {"ctrl+,"},
+		"command-palette":    {"ctrl+k"},
 		"toggle-sidebar":     {"ctrl+b"},
 		"toggle-list":        {"ctrl+l"},
 		"maximize-reader":    {"f"},

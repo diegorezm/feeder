@@ -174,10 +174,12 @@ export function useFeeds() {
 
   const fetchFullContent = async (articleId: string) => {
     const html = await FeedService.FetchFullContent(articleId);
+    qc.setQueriesData<Article[]>({ queryKey: ["articles"] }, (old) =>
+      old?.map((a) => (a.id === articleId ? { ...a, fullContent: html } : a)),
+    );
     if (selectedCache?.id === articleId) {
       setSelectedCache({ ...selectedCache, fullContent: html });
     }
-    invalidateAll();
     return html;
   };
 

@@ -51,6 +51,7 @@ Todas as keybinds padrão do Feeder são definidas em [`internal/config/defaults
 
 | Ação | Padrão | Descrição |
 | --- | --- | --- |
+| `command-palette` | `ctrl+k` | Abre a paleta de comandos (ações, temas, categorias e feeds) |
 | `refresh` | `r` | Atualiza todos os feeds |
 | `add-feed` | `a` | Abre o modal para adicionar feed ou importar/exportar OPML |
 | `settings` | `ctrl+,` | Abre o painel de configurações |
