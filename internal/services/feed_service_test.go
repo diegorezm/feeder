@@ -33,7 +33,7 @@ func TestFeedServiceWorkflow(t *testing.T) {
 
 	var updates int
 	svc := NewFeedService(store, func() { updates++ })
-	svc.SetHTTPClient(srv.Client())
+	svc.setHTTPClient(srv.Client())
 
 	cat, err := svc.CreateCategory("Dev")
 	if err != nil {

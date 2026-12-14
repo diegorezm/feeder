@@ -15,8 +15,43 @@ import { Call as $Call, CancellablePromise as $CancellablePromise } from "@wails
 import * as config$0 from "../config/models.js";
 
 /**
+ * DefaultKeybinds returns a fresh copy of the default keybinds.
+ */
+export function DefaultKeybinds(): $CancellablePromise<config$0.Keybinds> {
+    return $Call.ByID(1395334932);
+}
+
+/**
  * Get reloads and returns the current settings from disk.
  */
 export function Get(): $CancellablePromise<config$0.Settings> {
     return $Call.ByID(588408584);
+}
+
+/**
+ * ListThemes returns all available theme names (built-ins and user themes).
+ */
+export function ListThemes(): $CancellablePromise<string[] | null> {
+    return $Call.ByID(4181922182);
+}
+
+/**
+ * SaveApp persists app settings and returns the reloaded settings.
+ */
+export function SaveApp(app: config$0.App): $CancellablePromise<config$0.Settings> {
+    return $Call.ByID(3175386216, app);
+}
+
+/**
+ * SaveKeybinds persists keybinds and returns the reloaded settings.
+ */
+export function SaveKeybinds(keybinds: config$0.Keybinds): $CancellablePromise<config$0.Settings> {
+    return $Call.ByID(4117209404, keybinds);
+}
+
+/**
+ * SaveReader persists reader settings and returns the reloaded settings.
+ */
+export function SaveReader(reader: config$0.Reader): $CancellablePromise<config$0.Settings> {
+    return $Call.ByID(73830994, reader);
 }

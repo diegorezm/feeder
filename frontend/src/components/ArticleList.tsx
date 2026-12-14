@@ -12,7 +12,7 @@ import {
   type Selection,
 } from "react-aria-components";
 import type { Keybinds } from "@bindings/github.com/diegorezm/feeder/internal/config/models";
-import { feedOf, sourceTitle, type FeedsState } from "@/hooks/useFeeds";
+import type { FeedsState } from "@/hooks/useFeeds";
 import type { ListFilter } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { FeedIcon, IconButton, PaneHeader, shortcutOf } from "./ui";
@@ -25,6 +25,7 @@ const filters: { id: ListFilter; label: string }[] = [
 
 export function formatDate(iso: string, withTime = false) {
   const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
   const now = new Date();
   const time = d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
   if (d.toDateString() === now.toDateString()) return withTime ? `Hoje às ${time}` : time;
@@ -52,7 +53,12 @@ export function ArticleList({
   onCollapse,
   searchRef,
 }: ArticleListProps) {
-  const { articles, selected, source, filter, setFilter, query, setQuery, select, markAllRead } = feedsState;
+  // @tanstack/react-virtual mutates its virtualizer instance in place, so opt
+  // out of React Compiler memoization here to keep scroll updates live.
+  "use no memo";
+
+  const { articles, selected, source, filter, setFilter, query, setQuery, select, markAllRead, feedOf, sourceTitle } =
+    feedsState;
   const listRef = useRef<HTMLDivElement>(null);
 
   const virtualizer = useVirtualizer({
@@ -60,7 +66,7 @@ export function ArticleList({
     getScrollElement: () => listRef.current,
     estimateSize: () => 96,
     overscan: 8,
-    getItemKey: (index) => articles[index].id,
+    getItemKey: (index) => articles[index]?.id ?? index,
   });
 
   // Keep the selected article visible when it changes via keybinds.
@@ -153,6 +159,7 @@ export function ArticleList({
         >
           {virtualizer.getVirtualItems().map((vRow) => {
             const a = articles[vRow.index];
+            if (!a) return null;
             const feed = feedOf(a);
             return (
               <ListBoxItem
@@ -178,7 +185,7 @@ export function ArticleList({
                 }
               >
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  {feed && <FeedIcon title={feed.title} className="size-3.5" />}
+                  {feed && <FeedIcon title={feed.title} iconData={feed.iconData} className="size-3.5" />}
                   <span className="truncate">{feed?.title}</span>
                   <span>·</span>
                   <span className="shrink-0">{formatDate(a.publishedAt)}</span>
@@ -188,7 +195,7 @@ export function ArticleList({
                 <div className={cn("text-[15px] leading-snug", a.read ? "text-muted-foreground" : "font-semibold")}>
                   {a.title}
                 </div>
-                <p className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">{a.summary}</p>
+                {a.summary && <p className="line-clamp-2 text-[13px] leading-snug text-muted-foreground">{a.summary}</p>}
               </ListBoxItem>
             );
           })}

@@ -60,8 +60,11 @@ export function Count({ value, className }: { value: number; className?: string 
   );
 }
 
-/** Deterministic colored initial, used instead of remote favicons for now. */
-export function FeedIcon({ title, className }: { title: string; className?: string }) {
+/** Feed favicon when cached, falling back to a deterministic colored initial. */
+export function FeedIcon({ title, iconData, className }: { title: string; iconData?: string; className?: string }) {
+  if (iconData) {
+    return <img src={iconData} alt="" aria-hidden className={cn("size-4 shrink-0 rounded-sm object-contain", className)} />;
+  }
   let hash = 0;
   for (const ch of title) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
   const hue = Math.abs(hash) % 360;
@@ -71,7 +74,7 @@ export function FeedIcon({ title, className }: { title: string; className?: stri
       className={cn("grid size-4 shrink-0 place-items-center rounded-sm text-[10px] font-bold text-white", className)}
       style={{ background: `hsl(${hue} 45% 45%)` }}
     >
-      {title[0]}
+      {title[0]?.toUpperCase() ?? "?"}
     </span>
   );
 }

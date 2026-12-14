@@ -58,9 +58,10 @@ func (s *ConfigService) SaveKeybinds(keybinds config.Keybinds) (config.Settings,
 	return config.Load(s.dir)
 }
 
-// Watch watches the config directory (and themes/ if present) for YAML changes,
+// WatchConfig watches dir (and dir/themes if present) for YAML changes,
 // debouncing rapid edits by ~200ms before calling onChange.
-func (s *ConfigService) Watch(onChange func()) (stop func()) {
+// Kept as a package function so Wails does not bind it as an RPC method.
+func WatchConfig(dir string, onChange func()) (stop func()) {
 	if onChange == nil {
 		return func() {}
 	}
@@ -68,11 +69,11 @@ func (s *ConfigService) Watch(onChange func()) (stop func()) {
 	if err != nil {
 		return func() {}
 	}
-	if err := watcher.Add(s.dir); err != nil {
+	if err := watcher.Add(dir); err != nil {
 		_ = watcher.Close()
 		return func() {}
 	}
-	themesDir := filepath.Join(s.dir, "themes")
+	themesDir := filepath.Join(dir, "themes")
 	_ = watcher.Add(themesDir)
 
 	done := make(chan struct{})

@@ -3,6 +3,7 @@
 
 export interface App {
     "theme": string;
+    "refreshMinutes": number;
 }
 
 /**

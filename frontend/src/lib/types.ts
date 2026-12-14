@@ -1,16 +1,17 @@
-// Frontend domain types. They mirror what the Go feed service is expected to
-// return; swap the sample data for bindings once the backend exists.
-
 export interface Category {
   id: string;
   title: string;
+  createdAt?: string;
 }
 
 export interface Feed {
   id: string;
-  title: string;
   categoryId: string;
+  title: string;
+  feedUrl?: string;
   siteUrl: string;
+  iconData?: string;
+  lastError?: string;
 }
 
 export interface Article {
@@ -20,8 +21,8 @@ export interface Article {
   url: string;
   author?: string;
   summary: string;
-  /** Sanitized HTML (the backend must run it through bluemonday). */
   content: string;
+  fullContent?: string;
   image?: string;
   publishedAt: string; // ISO 8601
   read: boolean;

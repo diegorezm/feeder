@@ -15,19 +15,17 @@ import {
   ToggleButtonGroup,
 } from "react-aria-components";
 import type { App, Keybinds, Reader, Settings } from "@bindings/github.com/diegorezm/feeder/internal/config/models";
+import { eventToKey } from "@/hooks/useKeybinds";
 import { fontPresets } from "@/lib/reader";
 import { readerThemePresets } from "@/lib/readerThemes";
-
-type AppWithRefresh = App & { refreshMinutes?: number };
-type SettingsInput = Omit<Settings, "app"> & { app: AppWithRefresh };
 
 export interface SettingsModalProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  settings: SettingsInput;
+  settings: Settings;
   themes: string[];
   defaultKeybinds: Keybinds;
-  onSaveApp: (app: App & { refreshMinutes: number }) => void | Promise<void>;
+  onSaveApp: (app: App) => void | Promise<void>;
   onSaveReader: (reader: Reader) => void | Promise<void>;
   onSaveKeybinds: (keybinds: NonNullable<Keybinds>) => void | Promise<void>;
 }
@@ -42,6 +40,7 @@ const ACTION_LABELS: Record<string, string> = {
   "toggle-read": "Alternar lido/não lido",
   "toggle-star": "Alternar favorito",
   "mark-all-read": "Marcar todos como lidos",
+  "fetch-full-content": "Carregar artigo completo",
   refresh: "Atualizar feeds",
   search: "Buscar",
   "focus-sidebar": "Focar barra lateral",
@@ -51,20 +50,19 @@ const ACTION_LABELS: Record<string, string> = {
   "reader-font-up": "Aumentar fonte do leitor",
   "reader-font-down": "Diminuir fonte do leitor",
   settings: "Abrir configurações",
+  "add-feed": "Adicionar feed",
+  help: "Mostrar atalhos",
   "toggle-sidebar": "Mostrar/ocultar barra lateral",
   "toggle-list": "Mostrar/ocultar lista",
   "maximize-reader": "Maximizar leitor",
+  "go-top": "Ir para o topo",
+  "go-bottom": "Ir para o final",
+  "go-all": "Ver todos os artigos",
+  "go-unread": "Filtrar não lidos",
+  "go-starred": "Filtrar favoritos",
 };
 
-const MODIFIER_KEYS = new Set(["control", "shift", "alt", "meta"]);
-
-function eventToKey(e: React.KeyboardEvent): string | null {
-  const key = e.key === " " ? "space" : e.key.toLowerCase();
-  if (MODIFIER_KEYS.has(key)) return null;
-  const mods = [e.ctrlKey && "ctrl", e.altKey && "alt", e.metaKey && "meta"];
-  if (e.shiftKey && (key.length > 1 || /[a-z]/.test(key))) mods.push("shift");
-  return [...mods.filter(Boolean), key].join("+");
-}
+const MODIFIER_KEYS = new Set(["Control", "Shift", "Alt", "Meta"]);
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
@@ -399,8 +397,8 @@ export function SettingsModal({
                                     setRecordingAction(null);
                                     return;
                                   }
-                                  const combo = eventToKey(e);
-                                  if (!combo) return;
+                                  if (MODIFIER_KEYS.has(e.key)) return;
+                                  const combo = eventToKey(e.nativeEvent);
                                   saveActionKeys(action, [combo]);
                                   setRecordingAction(null);
                                 }}

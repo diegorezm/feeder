@@ -57,19 +57,17 @@ func TestConfigServiceSaveAndList(t *testing.T) {
 }
 
 func TestConfigServiceWatchMissingDir(t *testing.T) {
-	svc := NewConfigService(filepath.Join(t.TempDir(), "does-not-exist"))
-	stop := svc.Watch(func() {})
+	stop := WatchConfig(filepath.Join(t.TempDir(), "does-not-exist"), func() {})
 	stop()
 	stop() // idempotent
 }
 
 func TestConfigServiceWatchDebouncesYAML(t *testing.T) {
 	dir := t.TempDir()
-	svc := NewConfigService(dir)
 
 	var calls atomic.Int32
 	ch := make(chan struct{}, 4)
-	stop := svc.Watch(func() {
+	stop := WatchConfig(dir, func() {
 		calls.Add(1)
 		select {
 		case ch <- struct{}{}:

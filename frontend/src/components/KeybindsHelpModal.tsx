@@ -35,6 +35,7 @@ const GROUPS: { title: string; items: ActionItem[] }[] = [
       { action: "prev-feed", label: "Feed/categoria anterior" },
       { action: "search", label: "Buscar artigos" },
       { action: "go-top", label: "Ir para o topo", optional: true },
+      { action: "go-bottom", label: "Ir para o final", optional: true },
       { action: "go-all", label: "Ver todos os artigos", optional: true },
       { action: "go-unread", label: "Filtrar não lidos", optional: true },
       { action: "go-starred", label: "Filtrar favoritos", optional: true },
@@ -47,6 +48,7 @@ const GROUPS: { title: string; items: ActionItem[] }[] = [
       { action: "toggle-read", label: "Alternar lido / não lido" },
       { action: "toggle-star", label: "Alternar favorito" },
       { action: "mark-all-read", label: "Marcar todos como lidos" },
+      { action: "fetch-full-content", label: "Carregar artigo completo", optional: true },
     ],
   },
   {

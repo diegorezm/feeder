@@ -1,8 +1,8 @@
 import { Browser } from "@wailsio/runtime";
-import { Circle, CircleDot, ExternalLink, Maximize2, Minimize2, PanelLeftOpen, Star } from "lucide-react";
+import { Circle, CircleDot, ExternalLink, FileText, Loader2, Maximize2, Minimize2, PanelLeftOpen, Star } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { Keybinds } from "@bindings/github.com/diegorezm/feeder/internal/config/models";
-import { feedOf, type FeedsState } from "@/hooks/useFeeds";
+import type { FeedsState } from "@/hooks/useFeeds";
 import {
   readerHostStyle,
   readerStylesheet,
@@ -23,9 +23,14 @@ interface ReaderProps {
   feedsState: FeedsState;
   keybinds?: Keybinds;
   prefs: ReaderPrefs;
+  readerTheme: string;
   colors: ReaderColors;
   onPrefsChange: (prefs: ReaderPrefs) => void;
+  onThemeChange: (theme: string) => void;
   onPrefsReset: () => void;
+  fullMode: boolean;
+  loadingFull: boolean;
+  onToggleFullContent: () => void;
   listCollapsed: boolean;
   onShowList: () => void;
   maximized: boolean;
@@ -38,9 +43,14 @@ export function Reader({
   feedsState,
   keybinds,
   prefs,
+  readerTheme,
   colors,
   onPrefsChange,
+  onThemeChange,
   onPrefsReset,
+  fullMode,
+  loadingFull,
+  onToggleFullContent,
   listCollapsed,
   onShowList,
   maximized,
@@ -48,9 +58,12 @@ export function Reader({
   onEscape,
   readerRef,
 }: ReaderProps) {
-  const { selected: article, toggleRead, toggleStar } = feedsState;
+  const { selected: article, toggleRead, toggleStar, feedOf } = feedsState;
   const shadowHostRef = useRef<HTMLDivElement>(null);
   const lastId = useRef<string | null>(null);
+
+  const displayedHtml = fullMode && article?.fullContent ? article.fullContent : (article?.content ?? "");
+  const feedTitle = article ? feedOf(article)?.title : undefined;
 
   // Render article inside an open Shadow DOM so its CSS is isolated from the
   // app without trapping keyboard focus inside a sandboxed iframe.
@@ -59,8 +72,7 @@ export function Reader({
     if (!host || !article) return;
 
     const root = host.shadowRoot ?? host.attachShadow({ mode: "open" });
-    const feed = feedOf(article);
-    const metaText = [feed?.title, article.author].filter(Boolean).join(" · ");
+    const metaText = [feedTitle, article.author].filter(Boolean).join(" · ");
 
     const style = document.createElement("style");
     style.textContent = readerStylesheet;
@@ -84,7 +96,7 @@ export function Reader({
 
     const content = document.createElement("div");
     content.className = "content";
-    content.innerHTML = sanitizeArticleHtml(article.content);
+    content.innerHTML = sanitizeArticleHtml(displayedHtml || article.summary);
 
     main.append(meta, h1, date, content);
     root.replaceChildren(style, main);
@@ -102,7 +114,17 @@ export function Reader({
     }
 
     return () => root.removeEventListener("click", onClick);
-  }, [article?.id, article?.content, article?.title, article?.url, article?.author, article?.feedId, article?.publishedAt, readerRef]);
+  }, [
+    article?.id,
+    displayedHtml,
+    article?.summary,
+    article?.title,
+    article?.url,
+    article?.author,
+    article?.publishedAt,
+    feedTitle,
+    readerRef,
+  ]);
 
   return (
     <div className="flex h-full flex-col" style={{ background: colors.background }}>
@@ -129,6 +151,15 @@ export function Reader({
             >
               {article.read ? <Circle className="size-4" /> : <CircleDot className="size-4" />}
             </IconButton>
+            <IconButton
+              label={fullMode ? "Mostrar conteúdo do feed" : "Carregar artigo completo"}
+              shortcut={shortcutOf(keybinds, "fetch-full-content")}
+              active={fullMode}
+              isDisabled={loadingFull}
+              onPress={onToggleFullContent}
+            >
+              {loadingFull ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
+            </IconButton>
           </>
         )}
         <div className="ml-auto flex">
@@ -141,7 +172,13 @@ export function Reader({
               <ExternalLink className="size-4" />
             </IconButton>
           )}
-          <ReaderSettings prefs={prefs} onChange={onPrefsChange} onReset={onPrefsReset} />
+          <ReaderSettings
+            prefs={prefs}
+            readerTheme={readerTheme}
+            onChange={onPrefsChange}
+            onThemeChange={onThemeChange}
+            onReset={onPrefsReset}
+          />
           <IconButton
             label={maximized ? "Restaurar painéis" : "Expandir leitor"}
             shortcut={shortcutOf(keybinds, "maximize-reader")}

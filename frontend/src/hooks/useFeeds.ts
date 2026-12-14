@@ -1,74 +1,103 @@
-import { useState } from "react";
-import { articles as sampleArticles, categories, feeds } from "@/data/sample";
-import type { Article, ListFilter, Source } from "@/lib/types";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Events } from "@wailsio/runtime";
+import { useEffect, useState } from "react";
+import { FeedService } from "@bindings/github.com/diegorezm/feeder/internal/services";
+import type { Article, Category, Feed, ListFilter, Source } from "@/lib/types";
 
-function isToday(iso: string) {
-  const d = new Date(iso);
-  const now = new Date();
-  return d.toDateString() === now.toDateString();
-}
+const EMPTY_CATEGORIES: Category[] = [];
+const EMPTY_FEEDS: Feed[] = [];
+const EMPTY_ARTICLES: Article[] = [];
+const EMPTY_COUNTS: Record<string, number | undefined> = {};
 
-const feedById = new Map(feeds.map((f) => [f.id, f]));
-
-function inSource(a: Article, source: Source) {
-  if (source === "all") return true;
-  if (source === "today") return isToday(a.publishedAt);
-  if (source.startsWith("feed:")) return a.feedId === source.slice(5);
-  return feedById.get(a.feedId)?.categoryId === source.slice(4);
-}
-
-/** Flat order used by next/prev-feed keybinds (matches the sidebar order). */
-export const sourceOrder: Source[] = [
-  "all",
-  "today",
-  ...categories.flatMap((c) => [
-    `cat:${c.id}` as Source,
-    ...feeds.filter((f) => f.categoryId === c.id).map((f) => `feed:${f.id}` as Source),
-  ]),
-];
-
-export function sourceTitle(source: Source) {
-  if (source === "all") return "Todos os artigos";
-  if (source === "today") return "Hoje";
-  if (source.startsWith("feed:")) return feedById.get(source.slice(5))?.title ?? "";
-  return categories.find((c) => c.id === source.slice(4))?.title ?? "";
-}
-
-export function feedOf(article: Article) {
-  return feedById.get(article.feedId);
-}
-
-/** Local state for now; becomes TanStack Query + Go bindings later. */
 export function useFeeds() {
-  const [articles, setArticles] = useState(sampleArticles);
+  const qc = useQueryClient();
   const [source, setSource] = useState<Source>("all");
   const [filter, setFilter] = useState<ListFilter>("all");
   const [query, setQuery] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Keeps the open article visible in the reader even if marking it read hides
+  // it from the "unread" filter.
+  const [selectedCache, setSelectedCache] = useState<Article | null>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
 
-  const q = query.trim().toLowerCase();
-  const visible = articles
-    .filter((a) => inSource(a, source))
-    .filter((a) => (filter === "unread" ? !a.read || a.id === selectedId : filter === "starred" ? a.starred : true))
-    .filter((a) => !q || a.title.toLowerCase().includes(q) || a.summary.toLowerCase().includes(q))
-    .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+  const invalidateAll = () => {
+    void qc.invalidateQueries({ queryKey: ["categories"] });
+    void qc.invalidateQueries({ queryKey: ["feeds"] });
+    void qc.invalidateQueries({ queryKey: ["articles"] });
+    void qc.invalidateQueries({ queryKey: ["unreadCounts"] });
+  };
 
-  const unreadCount = (s: Source) => articles.filter((a) => !a.read && inSource(a, s)).length;
-  const selected = articles.find((a) => a.id === selectedId) ?? null;
+  useEffect(() => {
+    const off = Events.On("feeds:updated", () => invalidateAll());
+    return () => off();
+  }, [qc]);
 
-  const update = (id: string, patch: Partial<Article>) =>
-    setArticles((list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+  const { data: categories = EMPTY_CATEGORIES } = useQuery({
+    queryKey: ["categories"],
+    queryFn: async () => (await FeedService.ListCategories()) ?? [],
+  });
+
+  const { data: feeds = EMPTY_FEEDS } = useQuery({
+    queryKey: ["feeds"],
+    queryFn: async () => (await FeedService.ListFeeds()) ?? [],
+  });
+
+  const { data: counts = EMPTY_COUNTS } = useQuery({
+    queryKey: ["unreadCounts"],
+    queryFn: async () => (await FeedService.UnreadCounts()) ?? {},
+  });
+
+  const { data: articles = EMPTY_ARTICLES } = useQuery({
+    queryKey: ["articles", source, filter, query],
+    queryFn: async () => (await FeedService.ListArticles(source, filter, query, 500, 0)) ?? [],
+  });
+
+  const feedById = new Map(feeds.map((f) => [f.id, f]));
+  const feedOf = (a: Article) => feedById.get(a.feedId);
+
+  const sourceTitle = (s: Source) => {
+    if (s === "all") return "Todos os artigos";
+    if (s === "today") return "Hoje";
+    if (s.startsWith("feed:")) return feedById.get(s.slice(5))?.title ?? "";
+    return categories.find((c) => c.id === s.slice(4))?.title ?? "";
+  };
+
+  const sourceOrder: Source[] = [
+    "all",
+    "today",
+    ...categories.flatMap((c) => [
+      `cat:${c.id}` as Source,
+      ...feeds.filter((f) => f.categoryId === c.id).map((f) => `feed:${f.id}` as Source),
+    ]),
+    ...feeds.filter((f) => !f.categoryId).map((f) => `feed:${f.id}` as Source),
+  ];
+
+  const selected =
+    articles.find((a) => a.id === selectedId) ??
+    (selectedCache && selectedCache.id === selectedId ? selectedCache : null);
+
+  const unreadCount = (s: Source) => counts[s] ?? 0;
 
   const select = (id: string | null) => {
     setSelectedId(id);
-    if (id) update(id, { read: true });
+    if (!id) {
+      setSelectedCache(null);
+      return;
+    }
+    const found = articles.find((a) => a.id === id);
+    if (found) {
+      setSelectedCache({ ...found, read: true });
+      if (!found.read) {
+        void FeedService.SetRead(id, true).then(invalidateAll);
+      }
+    }
   };
 
   const step = (delta: 1 | -1) => {
-    if (visible.length === 0) return;
-    const i = visible.findIndex((a) => a.id === selectedId);
-    const next = i === -1 ? (delta === 1 ? 0 : visible.length - 1) : i + delta;
-    if (next >= 0 && next < visible.length) select(visible[next].id);
+    if (articles.length === 0) return;
+    const i = articles.findIndex((a) => a.id === selectedId);
+    const next = i === -1 ? (delta === 1 ? 0 : articles.length - 1) : i + delta;
+    if (next >= 0 && next < articles.length) select(articles[next].id);
   };
 
   const stepSource = (delta: 1 | -1) => {
@@ -77,27 +106,114 @@ export function useFeeds() {
     if (next) setSource(next);
   };
 
+  const toggleRead = (id: string) => {
+    const target = articles.find((a) => a.id === id) ?? (selectedCache?.id === id ? selectedCache : null);
+    if (!target) return;
+    const nextRead = !target.read;
+    if (selectedCache?.id === id) setSelectedCache({ ...selectedCache, read: nextRead });
+    void FeedService.SetRead(id, nextRead).then(invalidateAll);
+  };
+
+  const toggleStar = (id: string) => {
+    const target = articles.find((a) => a.id === id) ?? (selectedCache?.id === id ? selectedCache : null);
+    if (!target) return;
+    const nextStarred = !target.starred;
+    if (selectedCache?.id === id) setSelectedCache({ ...selectedCache, starred: nextStarred });
+    void FeedService.SetStarred(id, nextStarred).then(invalidateAll);
+  };
+
+  const markAllRead = () => {
+    if (selectedCache) setSelectedCache({ ...selectedCache, read: true });
+    void FeedService.MarkAllRead(source).then(invalidateAll);
+  };
+
+  const syncAll = async () => {
+    if (isSyncing) return;
+    setIsSyncing(true);
+    try {
+      await FeedService.SyncAll();
+      invalidateAll();
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const addFeed = async (url: string, categoryId: string) => {
+    const feed = await FeedService.AddFeed(url, categoryId);
+    invalidateAll();
+    setSource(`feed:${feed.id}`);
+  };
+
+  const deleteFeed = async (id: string) => {
+    await FeedService.DeleteFeed(id);
+    if (source === `feed:${id}`) setSource("all");
+    invalidateAll();
+  };
+
+  const createCategory = async (title: string): Promise<Category> => {
+    const cat = await FeedService.CreateCategory(title);
+    invalidateAll();
+    return cat;
+  };
+
+  const deleteCategory = async (id: string) => {
+    await FeedService.DeleteCategory(id);
+    if (source === `cat:${id}`) setSource("all");
+    invalidateAll();
+  };
+
+  const importOPML = async (xml: string) => {
+    const res = await FeedService.ImportOPML(xml);
+    invalidateAll();
+    // Kick off a background sync right after import so articles populate.
+    if (res.imported > 0) void syncAll();
+    return { added: res.imported, skipped: res.skipped };
+  };
+
+  const exportOPML = () => FeedService.ExportOPML();
+
+  const fetchFullContent = async (articleId: string) => {
+    const html = await FeedService.FetchFullContent(articleId);
+    if (selectedCache?.id === articleId) {
+      setSelectedCache({ ...selectedCache, fullContent: html });
+    }
+    invalidateAll();
+    return html;
+  };
+
   return {
-    articles: visible,
+    categories,
+    feeds,
+    articles,
     selected,
     source,
     filter,
     query,
+    isSyncing,
     setSource,
     setFilter,
     setQuery,
     select,
+    feedOf,
+    sourceTitle,
     unreadCount,
     nextArticle: () => step(1),
     prevArticle: () => step(-1),
+    firstArticle: () => articles.length > 0 && select(articles[0].id),
+    lastArticle: () => articles.length > 0 && select(articles[articles.length - 1].id),
     nextSource: () => stepSource(1),
     prevSource: () => stepSource(-1),
-    toggleRead: (id: string) => update(id, { read: !articles.find((a) => a.id === id)?.read }),
-    toggleStar: (id: string) => update(id, { starred: !articles.find((a) => a.id === id)?.starred }),
-    markAllRead: () => {
-      const ids = new Set(visible.map((a) => a.id));
-      setArticles((list) => list.map((a) => (ids.has(a.id) ? { ...a, read: true } : a)));
-    },
+    toggleRead,
+    toggleStar,
+    markAllRead,
+    syncAll,
+    addFeed,
+    deleteFeed,
+    createCategory,
+    deleteCategory,
+    importOPML,
+    exportOPML,
+    fetchFullContent,
   };
 }
 

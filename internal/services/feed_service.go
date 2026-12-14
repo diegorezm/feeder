@@ -32,8 +32,8 @@ func NewFeedService(store *db.Store, onUpdate func()) *FeedService {
 	}
 }
 
-// SetHTTPClient overrides the HTTP client used for feed fetching (useful in tests).
-func (s *FeedService) SetHTTPClient(client *http.Client) {
+// setHTTPClient overrides the HTTP client used for feed fetching (used in tests).
+func (s *FeedService) setHTTPClient(client *http.Client) {
 	s.fetcher = feeds.NewFetcher(client)
 }
 
