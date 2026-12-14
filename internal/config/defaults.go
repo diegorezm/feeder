@@ -81,5 +81,8 @@ func defaultKeybinds() Keybinds {
 		"reader-font-up":   {"ctrl+="},
 		"reader-font-down": {"ctrl+-"},
 		"settings":         {"ctrl+,"},
+		"toggle-sidebar":   {"ctrl+b"},
+		"toggle-list":      {"ctrl+l"},
+		"maximize-reader":  {"f"},
 	}
 }

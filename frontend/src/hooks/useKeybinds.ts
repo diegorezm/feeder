@@ -12,20 +12,33 @@ function eventToKey(e: KeyboardEvent): string {
   return [...mods.filter(Boolean), key].join("+");
 }
 
-function isTyping(target: EventTarget | null) {
-  const el = target as HTMLElement | null;
-  return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+/** Places where keys must keep their native meaning. */
+function shouldIgnore(e: KeyboardEvent, pressed: string) {
+  const el = e.target instanceof Element ? e.target : null;
+  if (!el) return false;
+  if ((el as HTMLElement).isContentEditable || el.closest("input, textarea, select")) return true;
+  if (el.closest("[role=dialog]")) return true;
+  if ((pressed === "enter" || pressed === "space") && el.closest("button, [role=button]")) return true;
+  if (pressed === "enter" && el.closest('[data-pane="sidebar"]')) return true;
+  return false;
 }
 
-/** Global keybinds driven by keybinds.yaml. Single keys for now; sequences ("g g") later. */
-export function useKeybinds(keybinds: Keybinds | undefined, handlers: Handlers) {
+/**
+ * Global keybinds driven by keybinds.yaml. Single keys for now; sequences ("g g") later.
+ *
+ * Runs in the capture phase and stops matched events so app keybinds win over
+ * React Aria's typeahead (which would otherwise eat "j", "k", "s"...).
+ */
+export function useKeybinds(keybinds: Keybinds | null | undefined, handlers: Handlers) {
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (!keybinds || isTyping(e.target)) return;
+    if (!keybinds) return;
     const pressed = eventToKey(e);
+    if (shouldIgnore(e, pressed)) return;
     for (const [action, keys] of Object.entries(keybinds)) {
       const handler = handlers[action];
       if (handler && keys?.includes(pressed)) {
         e.preventDefault();
+        e.stopPropagation();
         handler();
         return;
       }
@@ -33,7 +46,8 @@ export function useKeybinds(keybinds: Keybinds | undefined, handlers: Handlers) 
   });
 
   useEffect(() => {
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const listener = (e: KeyboardEvent) => onKey(e);
+    window.addEventListener("keydown", listener, { capture: true });
+    return () => window.removeEventListener("keydown", listener, { capture: true });
   }, []);
 }

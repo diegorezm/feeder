@@ -40,12 +40,3 @@ body {
   font-family: system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-
-/* Reader: driven only by reader.yaml (see Reader component). */
-.reader {
-  font-family: var(--reader-font-family);
-  font-size: var(--reader-font-size);
-  line-height: var(--reader-line-height);
-  max-width: var(--reader-max-width);
-  color: var(--reader-foreground, var(--color-foreground));
-}
