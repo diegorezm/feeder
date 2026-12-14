@@ -1,10 +1,11 @@
 [Desktop Entry]
 Type=Application
-Name=feeder
+Name=Feeder
 Exec=feeder
 Icon=feeder
-Categories=Development;
+Categories=Network;News;
+Comment=Keyboard-first RSS reader
 Terminal=false
-Keywords=wails
+Keywords=rss;atom;feed;reader;news;feeder;
 Version=1.0
 StartupNotify=false
